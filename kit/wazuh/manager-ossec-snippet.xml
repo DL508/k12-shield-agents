@@ -1,0 +1,17 @@
+<!-- Add to /var/ossec/etc/ossec.conf on the Wazuh MANAGER, then restart it. -->
+<ossec_config>
+  <global>
+    <!-- Write every received event (not only alerts) to archives.json.
+         The collection kit's Wazuh bridge reads this file. -->
+    <logall_json>yes</logall_json>
+  </global>
+
+  <!-- Accept syslog from the firewalls and content filters (Fortinet, Palo Alto,
+       Lightspeed, GoGuardian, Securly, iboss). Restrict to your device subnet. -->
+  <remote>
+    <connection>syslog</connection>
+    <port>514</port>
+    <protocol>udp</protocol>
+    <allowed-ips>10.0.0.0/8</allowed-ips>
+  </remote>
+</ossec_config>

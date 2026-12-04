@@ -1,0 +1,8 @@
+[Unit]
+Description=Build the school security report
+
+[Service]
+Type=oneshot
+User=atd
+WorkingDirectory=/opt/agentic-threat-defense
+ExecStart=/usr/bin/python3 k12_report.py --data data --days 7 --out /var/www/atd/school-security-report.html

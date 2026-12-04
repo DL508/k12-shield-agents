@@ -1,0 +1,20 @@
+<!-- Add to ossec.conf on Wazuh AGENTS installed on domain controllers, file
+     servers, and backup servers (or push it via a centralized agent group).
+     The queries keep volume manageable by collecting only what the K-12
+     detectors use. -->
+<ossec_config>
+  <localfile>
+    <location>Security</location>
+    <log_format>eventchannel</log_format>
+    <!-- sign-ins 4624/4625, lockout 4740, account created 4720, privileged group
+         changes 4728/4732/4756, process creation 4688, service installed 4697,
+         audit log cleared 1102 -->
+    <query>Event/System[EventID=4624 or EventID=4625 or EventID=4740 or EventID=4720 or EventID=4728 or EventID=4732 or EventID=4756 or EventID=4688 or EventID=4697 or EventID=1102]</query>
+  </localfile>
+  <localfile>
+    <location>System</location>
+    <log_format>eventchannel</log_format>
+    <!-- 7045 = a new service was installed (common in ransomware deployment) -->
+    <query>Event/System[EventID=7045]</query>
+  </localfile>
+</ossec_config>

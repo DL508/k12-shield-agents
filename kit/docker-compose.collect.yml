@@ -1,0 +1,17 @@
+# Alternative to systemd: run the collector in a container.
+#   docker compose -f kit/docker-compose.collect.yml up -d
+services:
+  atd-collect:
+    image: python:3.12-slim
+    working_dir: /app
+    environment:
+      PYTHONPATH: /app/src
+    env_file: ../collect.env                 # ATD_MS_CLIENT_SECRET=...
+    volumes:
+      - ../:/app
+      # Only if Wazuh runs on this host: let the bridge read archives (read-only)
+      # - /var/ossec/logs/archives:/var/ossec/logs/archives:ro
+    command: >
+      sh -c "pip install --quiet -r requirements-collect.txt &&
+             python -m atd.collect run --every 300"
+    restart: unless-stopped

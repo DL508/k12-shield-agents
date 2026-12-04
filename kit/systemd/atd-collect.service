@@ -1,0 +1,19 @@
+[Unit]
+Description=School log-collection kit (Agentic Threat Defense)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=atd
+WorkingDirectory=/opt/agentic-threat-defense
+Environment=PYTHONPATH=/opt/agentic-threat-defense/src
+# Holds ATD_MS_CLIENT_SECRET=...  (chmod 600, owned by root)
+EnvironmentFile=/etc/atd/collect.env
+ExecStart=/usr/bin/python3 -m atd.collect run --every 300
+Restart=on-failure
+RestartSec=60
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

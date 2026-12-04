@@ -1,0 +1,11 @@
+[Unit]
+Description=Turn new security findings into approval requests
+
+[Service]
+Type=oneshot
+User=atd-respond
+WorkingDirectory=/opt/agentic-threat-defense
+Environment=PYTHONPATH=/opt/agentic-threat-defense/src
+# Only this service can read it: responder credentials + webhook for notifications
+EnvironmentFile=/etc/atd/respond.env
+ExecStart=/usr/bin/python3 -m atd.respond sync

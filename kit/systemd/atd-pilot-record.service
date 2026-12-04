@@ -1,0 +1,9 @@
+[Unit]
+Description=Record findings for the shadow-mode pilot
+
+[Service]
+Type=oneshot
+User=atd
+WorkingDirectory=/opt/agentic-threat-defense
+Environment=PYTHONPATH=/opt/agentic-threat-defense/src
+ExecStart=/usr/bin/python3 -m atd.pilot record

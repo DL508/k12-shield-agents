@@ -1,0 +1,16 @@
+[Unit]
+Description=Internal approval pages for security response actions
+After=network-online.target
+
+[Service]
+Type=simple
+User=atd-respond
+WorkingDirectory=/opt/agentic-threat-defense
+Environment=PYTHONPATH=/opt/agentic-threat-defense/src
+EnvironmentFile=/etc/atd/respond.env
+ExecStart=/usr/bin/python3 -m atd.respond serve
+Restart=on-failure
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

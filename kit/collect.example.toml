@@ -1,0 +1,273 @@
+# School log-collection kit — configuration.
+# Secrets never go in this file: the Microsoft client secret is read from the
+# environment variable named below, and the Google key lives in secrets/ (chmod 600).
+
+[general]
+profile = "mid_district"        # small_private | mid_district | large_district
+data_dir = "data"               # k12_report.py --data reads this folder
+state_dir = "state"
+retention_days = 90             # raw logs are deleted after this many days
+lookback_hours = 24             # how far back the very first run reaches
+overlap_minutes = 10            # re-read a little each pass; duplicates are dropped
+
+# Lane A — Microsoft 365 / Entra ID (Graph sign-ins + unified audit log)
+[microsoft]
+enabled = false
+tenant_id = ""                  # Entra admin center > Overview > Tenant ID
+client_id = ""                  # the collector app registration's Application (client) ID
+client_secret_env = "ATD_MS_CLIENT_SECRET"
+signins = true
+audit_content_types = ["Audit.AzureActiveDirectory", "Audit.Exchange", "Audit.SharePoint"]
+
+# Lane A — Google Workspace (Admin SDK Reports API)
+[google]
+enabled = false
+service_account_file = "secrets/google-sa.json"
+delegated_admin = ""            # a Workspace admin email the service account acts as
+applications = ["login", "admin", "drive", "token"]
+
+# Lane B — Wazuh (on-prem Windows / Active Directory, firewall syslog)
+[wazuh]
+enabled = false
+archives_path = "/var/ossec/logs/archives/archives.json"
+
+# Lane C — exports dropped into inbox/ (SIS and backup consoles)
+[filedrop]
+enabled = false
+inbox = "inbox"
+
+[filedrop.feeds.sis]
+pattern = "sis_*.csv"           # e.g. a nightly audit export from PowerSchool / Infinite Campus / Veracross / Blackbaud
+connector = "sis_audit"
+# connector field = "column name in your export" — edit the right-hand side to match your file
+columns = { time = "Timestamp", user = "User", ip = "IP Address", action = "Action", object = "Table", record_count = "Rows", account_type = "Account Type" }
+defaults = { sis = "PowerSchool" }
+
+[filedrop.feeds.backup]
+pattern = "backup_*.csv"
+connector = "backup_audit"
+columns = { time = "Time", user = "User", ip = "Source IP", action = "Action", target = "Job" }
+
+# Email security — phishing delivered, clicked, removed, reported.
+# Only recipient, sender domain and link domain are stored; never subjects or full links.
+[email_security]
+enabled = false
+providers = ["defender"]                # any of: "defender", "proofpoint", "google_alerts"
+# defender      -> uses the [microsoft] app; add Graph permission ThreatHunting.Read.All
+# google_alerts -> uses the [google] service account; add scope .../auth/apps.alerts to delegation
+proofpoint_base_url = "https://tap-api-v2.proofpoint.com"   # Proofpoint Essentials: use your region's SIEM host
+proofpoint_principal_env = "ATD_PP_PRINCIPAL"
+proofpoint_secret_env = "ATD_PP_SECRET"
+
+# Phishing-simulation & training RESULTS (KnowBe4 or any platform's export).
+# Reads outcomes only — who clicked, who entered data in the sim, who reported it
+# — to drive training recommendations and nudge the per-user risk score. It does
+# NOT send simulations: run those from your authorized platform (KnowBe4,
+# Microsoft Attack Simulation Training, GoPhish) for consenting staff only.
+[phishing_sim]
+enabled = false
+providers = ["knowbe4"]                  # or leave empty and use the export drop below
+knowbe4_base_url = "https://us.api.knowbe4.com"   # your KnowBe4 API region (us/eu/ca/uk/de)
+knowbe4_token_env = "ATD_KB4_TOKEN"
+
+[filedrop.feeds.phishing_sim]            # export from any platform (KnowBe4, GoPhish, Microsoft, etc.)
+pattern = "phish_sim_*.csv"
+connector = "phishing_sim"
+columns = { user = "Email", event = "Action", time = "Timestamp", campaign = "Campaign" }
+# the Action column should say: clicked, data_entered, reported, or overdue
+
+# Endpoint detection & response — device-level infection signals.
+# "defender" uses the [microsoft] app (add SecurityAlert.Read.All). For CrowdStrike
+# or Jamf Protect, export alerts to inbox/ as edr_*.csv and map the columns below.
+[edr]
+enabled = false
+providers = ["defender"]                # "defender"; CrowdStrike/Jamf via the file drop
+
+[filedrop.feeds.edr]
+pattern = "edr_*.csv"                    # CrowdStrike Falcon / Jamf Protect alert export
+connector = "edr_alert"
+columns = { time = "Time", device = "Device", user = "User", category = "Tactic", severity = "Severity", title = "Detection", status = "Status" }
+defaults = { vendor = "crowdstrike" }
+
+# Content filter (Securly / Lightspeed / GoGuardian / iboss) — SECURITY blocks only.
+# Export blocked-event logs to inbox/ as securly_*.csv. Only malware/phishing/
+# command-and-control categories are kept, and only the site DOMAIN is stored;
+# student browsing, searches, and safety/wellbeing flags are never ingested.
+[filedrop.feeds.securly]
+pattern = "securly_*.csv"
+connector = "content_filter"
+columns = { time = "Timestamp", user = "User", device = "Device", ip = "IP", category = "Category", url = "URL", action = "Action" }
+defaults = { vendor = "securly" }
+
+# Other email gateways (Mimecast, Abnormal, Barracuda, ...): export threat/click
+# logs into inbox/ as email_*.csv and map the columns here (event values:
+# delivered, removed, clicked, click_blocked, reported).
+[filedrop.feeds.email]
+pattern = "email_*.csv"
+connector = "email_security"
+columns = { time = "Time", user = "Recipient", event = "Event", classification = "Threat", sender_domain = "Sender Domain", url_domain = "Link Domain", campaign = "Campaign", ip = "Click IP" }
+
+# SSO portals. Neither Clever nor ClassLink offers a sign-in log API, so export
+# and drop the CSVs here. Column names below are starting points — open one real
+# export and adjust the right-hand side to match it exactly [verify].
+# Add an `email` column mapping if the export has one: it links portal sign-ins
+# to the same person's Google/Microsoft activity.
+[filedrop.feeds.clever]
+pattern = "clever_*.csv"                # Clever Dashboard > Authentication > Access logs > Export CSV
+connector = "sso_access"
+columns = { time = "Timestamp", user_id = "Clever ID", user_type = "User Type", method = "Authentication Method", event = "Event", ip = "IP Address", target_user = "Impersonated User", target_type = "Impersonated User Type" }
+defaults = { provider = "clever" }
+
+[filedrop.feeds.classlink]
+pattern = "classlink_*.csv"             # ClassLink Security Center audit logs / Analytics login history export
+connector = "sso_access"
+columns = { time = "Date", email = "Email", user_type = "Role", method = "Login Method", event = "Action", ip = "IP Address", target_user = "Target", target_type = "Target Role" }
+defaults = { provider = "classlink" }
+
+# Optional: add countries to Google sign-ins (free MaxMind GeoLite2 database)
+[geoip]
+enabled = false
+database = "GeoLite2-Country.mmdb"
+
+# ---- Cross-platform identity map --------------------------------------------
+# Links a person's different usernames across systems so a takeover on one
+# platform raises risk on their others, and findings for one person group.
+# Export this from your directory / SIS as a CSV with columns:
+#   identifier,canonical,display
+# e.g.  jane.last@district.org,staff-4471,J. Last
+#       jlast,staff-4471,
+#       s.12345@students.district.org,stu-889,
+# The file links real people to accounts — keep it chmod 600 and local.
+[identity]
+enabled = false
+aliases_file = "identity_aliases.csv"
+
+# ---- School calendar --------------------------------------------------------
+# Draft this from your district's published calendar:
+#   python -m atd.collect calendar-import district-calendar.ics
+[calendar]
+enabled = false
+term_start = "2026-08-19"
+term_end = "2027-06-04"                 # before term_start / after term_end = summer
+breaks = [
+  { name = "Thanksgiving break", start = "2026-11-25", end = "2026-11-27" },
+  { name = "Winter break", start = "2026-12-21", end = "2027-01-01" },
+  { name = "Spring break", start = "2027-03-22", end = "2027-03-26" },
+]
+holidays = [
+  { name = "Veterans Day", date = "2026-11-11" },
+  { name = "MLK Day", date = "2027-01-18" },
+]
+testing = [
+  { name = "State testing", start = "2027-04-12", end = "2027-04-30" },
+]
+testing_student_multiplier = 2.0        # student sign-in alert levels doubled during testing (typos spike)
+quiet_multiplier = 0.5                  # data-export and mass-file alert levels halved during breaks
+quiet_digest = "weekly"                 # during breaks: "weekly" (Mondays), "daily", or "off"
+
+# ---- Alert delivery -------------------------------------------------------
+# CRITICAL: sent at once to team_channels, and also to oncall_channels outside
+# school hours. HIGH/MEDIUM: one digest at each digest hour on school days.
+[alerts]
+enabled = false
+report_url = ""                         # where staff open the full report, e.g. https://atd.school.internal/report.html
+team_channels = ["teams"]               # or ["chat"] for Google schools
+oncall_channels = ["oncall"]
+digest_channels = ["email"]
+digest_hours = [7, 12]                  # local time
+max_immediate_per_hour = 5              # more than this become one summary alert
+dedupe_days = 7
+
+[alerts.channels.teams]                 # Teams: Workflows app > "Send webhook alerts to a channel"
+type = "teams_workflow"
+url_env = "ATD_TEAMS_WEBHOOK"
+
+[alerts.channels.chat]                  # Google Chat: space > Apps & integrations > Webhooks
+type = "google_chat"
+url_env = "ATD_GCHAT_WEBHOOK"
+
+[alerts.channels.email]
+type = "email"
+host = "smtp-relay.example.org"
+port = 587
+sender = "security-monitor@district.org"
+to = ["it-team@district.org"]
+username = ""                           # leave empty for an IP-authorized relay
+password_env = "ATD_SMTP_PASSWORD"
+
+[alerts.channels.oncall]                # ntfy push to the on-call phone (self-host ntfy for full detail)
+type = "ntfy"
+server = "https://ntfy.sh"
+topic_env = "ATD_NTFY_TOPIC"
+token_env = "ATD_NTFY_TOKEN"
+minimal = true                          # public server: only "CRITICAL: Ransomware warning — open the report"
+
+# ---- Response actions (the only part with WRITE access) ---------------------
+# Runs as its own OS user (atd-respond) with its own secrets in
+# /etc/atd/respond.env. Starts in dry-run: approvals are recorded, nothing changes.
+[respond]
+execute = false                          # set true only after a successful dry-run week
+approval_url = "https://atd.school.internal"   # internal address of `python -m atd.respond serve`
+bind = "127.0.0.1"
+port = 8765
+min_severity = "HIGH"
+proposal_ttl_hours = 24
+max_actions_per_hour = 10                # protects against mass lockouts from forged findings
+notify_channels = ["teams"]              # approval links are never sent to minimal / off-site channels
+protected_accounts = ["superintendent@district.org"]   # never actioned; handle manually
+protected_patterns = ["admin", "breakglass"]           # any account containing these is protected
+
+[respond.domains]                        # which directory manages which email domain
+"district.org" = "microsoft"
+"students.district.org" = "google"
+# accounts without "@" (e.g. svc-legacy) get a reviewed Active Directory PowerShell script
+
+[respond.microsoft]                      # a SEPARATE app registration: "School Security Responder"
+tenant_id = ""
+client_id = ""
+client_secret_env = "ATD_RESPOND_MS_SECRET"
+
+[respond.google]                         # a SEPARATE service account from the collector's
+service_account_file = "secrets/google-respond-sa.json"
+delegated_admin = ""
+
+# ---- Planned activity --------------------------------------------------------
+# Known, legitimate work that looks like an attack. Matching findings are NOT
+# hidden: they are shown as LOW with the reason, so they stay visible but don't
+# page anyone. Keep entries narrow: named accounts, named detectors, a window.
+# [[planned]]
+# actor = "registrar@district.org"
+# titles = ["Bulk export of student records"]
+# start = "2026-10-05"
+# end = "2026-10-09"
+# reason = "fall state-reporting export"
+#
+# [[planned]]
+# actor = "backupadmin"
+# titles = ["Ransomware warning sign"]
+# start = "2026-11-17T18:00:00"          # local time
+# end = "2026-11-17T22:00:00"
+# reason = "backup retention change, ticket 4411"
+#
+# [[planned]]
+# actors = ["principal@district.org", "cfo@district.org"]
+# titles = ["Sign-in from an unexpected country"]
+# countries = ["CA"]
+# start = "2026-11-17"
+# end = "2026-11-20"
+# reason = "conference in Toronto"
+
+# ---- Threshold overrides (from the pilot report's suggestions) ----------------
+[profile_overrides]
+# spray_min_accounts = 15
+# home_countries = ["US", "CA"]
+# impersonation_bulk = 15
+
+# ---- Pilot go-live criteria --------------------------------------------------
+[pilot]
+min_days = 14
+label_coverage = 0.8                   # share of findings labeled
+critical_precision = 0.8               # urgent findings that were real
+min_critical_labels = 5
+max_pages_per_week = 2                 # after-hours pages the on-call person can sustain
+max_alerts_per_week = 25               # what the team can actually review

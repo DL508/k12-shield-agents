@@ -1,0 +1,11 @@
+[Unit]
+Description=Deliver school security alerts
+
+[Service]
+Type=oneshot
+User=atd
+WorkingDirectory=/opt/agentic-threat-defense
+Environment=PYTHONPATH=/opt/agentic-threat-defense/src
+# Same private file as the collector: webhook URLs, SMTP password, ntfy topic
+EnvironmentFile=/etc/atd/collect.env
+ExecStart=/usr/bin/python3 -m atd.alerts run
