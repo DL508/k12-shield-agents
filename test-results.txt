@@ -1,0 +1,55 @@
+K-12 Shield Agents — expected verification output
+Generated from the committed build. Run 'python verify.py' and compare.
+========================================================================
+
+K-12 Shield Agents — build verification
+====================================================
+  [PASS] A. All modules import cleanly
+         62 modules, 0 failures
+  [PASS] B. Full test suite passes
+         267 tests, 0 failures, 0 errors
+  [PASS] C. Evaluation: attacks detected, false alarms low
+         attacks 100%, false alarms 9%
+  [PASS] D. Sample report covers all four threats
+         12 findings, threats=['ransomware', 'staff_account_takeover', 'student_account_compromise', 'student_records_theft']
+  [PASS] E. Privacy: no raw student identifier in output
+         no student identifiers in findings
+  [PASS] F. Per-user risk collapses signals into one high-risk account
+         7 at-risk; top=teacher3@district.org (CRITICAL)
+  [PASS] G. Response app rejects crafted names and protects accounts
+         injection rejected; admin account protected
+====================================================
+7/7 checks passed — ALL PASS
+
+========================================================================
+Test suite coverage (per file):
+
+  test_alerts.py                17 tests
+  test_baseline.py               6 tests
+  test_calendar.py              13 tests
+  test_collect.py               12 tests
+  test_content_filter.py         9 tests
+  test_correlation.py            3 tests
+  test_dashboard.py              4 tests
+  test_edr_identity.py          12 tests
+  test_email.py                 14 tests
+  test_engine.py                 4 tests
+  test_enrichment.py             8 tests
+  test_eval.py                   8 tests
+  test_evasion.py                9 tests
+  test_exposure.py               8 tests
+  test_focused.py                7 tests
+  test_hardening.py             12 tests
+  test_k12.py                   18 tests
+  test_lowslow.py                9 tests
+  test_mcp_guard.py             13 tests
+  test_pilot.py                 14 tests
+  test_respond.py               16 tests
+  test_risk.py                  10 tests
+  test_roc.py                    7 tests
+  test_sso.py                   11 tests
+  test_state.py                  7 tests
+  test_timesync.py               6 tests
+  test_training.py              10 tests
+
+  Total: 267 test methods across 27 files (unittest reports 267 including parametrized setUp cases).
