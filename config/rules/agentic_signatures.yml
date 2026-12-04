@@ -1,0 +1,84 @@
+# Sigma-style CORRELATION rules for agentic-attack indicators.
+# These complement the behavioral engine: deploy them in your SIEM to catch the
+# same patterns at ingest time. They are detection logic only (defensive).
+# Tune field names to your schema. Correlation syntax follows the Sigma spec.
+
+title: Machine-Speed Recon-to-Exploit (Agentic Velocity)
+id: atd-0001-velocity
+status: experimental
+description: >
+  Recon activity against a host followed by an exploit attempt on the same host
+  within 5 minutes from the same source. Human operators rarely close that loop
+  this fast; agentic frameworks routinely do.
+logsource:
+  category: network
+detection:
+  recon:
+    event_type:
+      - port_scan
+      - vuln_scan
+      - service_probe
+  exploit:
+    event_type:
+      - exploit_attempt
+      - web_exploit
+      - rce_attempt
+      - sqli_attempt
+  timeframe: 5m
+  condition: recon followed by exploit
+  group-by:
+    - source_ip
+    - target
+level: high
+tags:
+  - attack.initial_access
+  - atd.agentic.velocity
+---
+title: Instant Technique Pivot After Failure (Agentic Adaptivity)
+id: atd-0002-adaptivity
+status: experimental
+description: >
+  A failed exploit/auth attempt followed within 2 minutes by a DIFFERENT
+  technique against the same target from the same source. Goal-directed
+  adaptation is the strongest discriminator between agents and dumb scanners.
+logsource:
+  category: application
+detection:
+  failure:
+    outcome: failure
+  retry_other:
+    outcome: failure
+  timeframe: 2m
+  condition: failure followed by retry_other
+  group-by:
+    - source_ip
+    - target
+  # NOTE: enforce "technique changed" in the engine (field-level diff);
+  # Sigma correlation alone cannot express "technique != previous technique".
+level: high
+tags:
+  - attack.defense_evasion
+  - atd.agentic.adaptivity
+---
+title: Sustained Superhuman Action Rate (Agentic Intensity)
+id: atd-0003-intensity
+status: experimental
+description: >
+  More than N distinct attack actions per minute sustained over a window from a
+  single source, with no human cadence (no breaks). Pair with adaptivity to rule
+  out benign bulk scanners.
+logsource:
+  category: network
+detection:
+  actions:
+    event_type:
+      - exploit_attempt
+      - auth_failure
+      - sqli_attempt
+      - web_exploit
+  timeframe: 5m
+  condition: actions | count() by source_ip > 150
+level: medium
+tags:
+  - attack.credential_access
+  - atd.agentic.intensity
