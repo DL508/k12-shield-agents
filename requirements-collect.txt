@@ -1,0 +1,5 @@
+# Only needed for the collection kit. Microsoft and Wazuh collection use the
+# Python standard library; these add Google Workspace and optional GeoIP.
+google-api-python-client>=2.100
+google-auth>=2.23
+geoip2>=4.7

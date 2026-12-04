@@ -1,0 +1,43 @@
+# Fully self-hosted stack. No data leaves your network.
+#
+#   docker compose up -d
+#   docker compose exec llm ollama pull llama3.1:8b
+#   docker compose run --rm atd python demo.py
+#
+# Point ATD at the local LLM by env (already wired below). Swap Ollama for vLLM
+# or any OpenAI-compatible server by changing ATD_LLM_BASE_URL / ATD_LLM_MODEL.
+
+services:
+  llm:
+    image: ollama/ollama:latest
+    container_name: atd-llm
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+    # For GPU acceleration, uncomment:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  atd:
+    build: .
+    container_name: atd-core
+    depends_on:
+      - llm
+    environment:
+      ATD_LLM_BASE_URL: "http://llm:11434/v1"
+      ATD_LLM_MODEL: "llama3.1:8b"
+      PYTHONPATH: "/app/src"
+    volumes:
+      - ./:/app
+    working_dir: /app
+    command: ["python", "demo.py"]
+
+volumes:
+  ollama:

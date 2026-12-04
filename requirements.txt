@@ -1,0 +1,10 @@
+# The detection engine, triage fallback, and demo run on the Python standard
+# library alone (Python 3.10+). The extras below enable optional layers.
+
+# MCP server (read-only defensive tools for a self-hosted blue-team LLM agent)
+mcp[cli]>=1.2.0
+
+# Optional ingest/API layer (uncomment if you build out src/atd/api)
+# fastapi>=0.110
+# uvicorn>=0.29
+# pyyaml>=6.0
